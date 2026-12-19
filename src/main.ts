@@ -1,0 +1,245 @@
+import { io, type Socket } from 'socket.io-client';
+import { Battlefield } from './art';
+import { GAME, type ClientEvents, type Input, type Player, type ServerEvents, type Snapshot } from './config';
+import './style.css';
+
+function element<T extends HTMLElement = HTMLElement>(id: string) {
+  return document.getElementById(id) as T;
+}
+
+const field = new Battlefield(element<HTMLCanvasElement>('battlefield'));
+const socket: Socket<ServerEvents, ClientEvents> = io({ transports: ['websocket'] });
+const nickname = element<HTMLInputElement>('nickname');
+const joinButton = element<HTMLButtonElement>('join-button');
+const joinError = element('join-error');
+const joinScreen = element('join-screen');
+const lobbyScreen = element('lobby-screen');
+const resultScreen = element('result-screen');
+const veil = element('veil');
+const ranking = element('ranking');
+const roster = element('lobby-roster');
+const resultRanks = element('result-ranks');
+const connection = element('connection');
+const healthFill = element('health-fill');
+const cooldownFill = element('cooldown-fill');
+const cooldownText = element('cooldown-text');
+const keys = new Set<string>();
+const directions = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space']);
+
+let snapshot: Snapshot | undefined;
+let receivedAt = 0;
+let joined = false;
+let joinedName = '';
+let screen = '';
+let lastRank = '';
+let lastInput = '';
+let tapUntil = 0;
+let toastTimeout = 0;
+let lastCooldown = -1;
+
+const formatTime = (ms: number) => {
+  const seconds = Math.floor(ms / 1000);
+  return [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':');
+};
+
+function setConnection(online: boolean) {
+  connection.parentElement!.classList.toggle('online', online);
+  connection.textContent = online ? 'Server online' : 'Connecting';
+  joinButton.disabled = !online;
+}
+
+function row(player: Player | undefined, index: number, showKills: boolean) {
+  const li = document.createElement('li');
+  li.className = player ? 'player-row' : 'player-row empty';
+  const place = document.createElement('span');
+  place.className = 'rank-number';
+  place.textContent = String(index + 1).padStart(2, '0');
+  const dot = document.createElement('span');
+  dot.className = 'avatar';
+  dot.style.background = player?.color ?? '#2d405c';
+  const name = document.createElement('span');
+  name.className = 'player-name';
+  name.textContent = player ? player.name + (player.id === socket.id ? ' (you)' : '') : 'Open slot';
+  li.append(place, dot, name);
+  if (showKills) {
+    const kills = document.createElement('span');
+    kills.className = 'player-kills';
+    kills.textContent = player ? String(player.kills) : '–';
+    li.append(kills);
+  }
+  return li;
+}
+
+function updateView() {
+  const phase = joined ? snapshot?.phase : undefined;
+  const nextScreen = phase ?? 'join';
+  if (screen !== nextScreen) {
+    screen = nextScreen;
+    joinScreen.hidden = screen !== 'join';
+    lobbyScreen.hidden = screen !== 'lobby';
+    resultScreen.hidden = screen !== 'ended';
+    veil.hidden = screen === 'playing';
+    if (screen !== 'playing') {
+      keys.clear();
+      tapUntil = 0;
+      lastInput = '';
+    } else if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }
+
+  const hp = snapshot?.hp ?? GAME.towerHealth;
+  const elapsed = snapshot?.elapsed ?? 0;
+  element('hp').firstChild!.textContent = String(hp);
+  healthFill.style.width = `${hp / GAME.towerHealth * 100}%`;
+  healthFill.style.background = hp <= 28 ? 'linear-gradient(90deg,#f16583,#ffacb5)' : '';
+  healthFill.parentElement!.setAttribute('aria-valuenow', String(hp));
+  element('time').textContent = formatTime(elapsed);
+  element('wave').textContent = String(snapshot?.wave ?? 1).padStart(2, '0');
+
+  const active = [...(snapshot?.players ?? [])].sort((a, b) => b.kills - a.kills);
+  const leaders = [...active, ...(snapshot?.departed ?? [])].sort((a, b) => b.kills - a.kills);
+  const stamp = JSON.stringify([leaders.map(({ id, name, kills, color }) => [id, name, kills, color]), active.length, socket.id, screen]);
+  if (stamp !== lastRank) {
+    lastRank = stamp;
+    ranking.replaceChildren(...Array.from({ length: GAME.maxPlayers }, (_, index) => row(active[index], index, true)));
+    element('player-count').textContent = `${active.length} / ${GAME.maxPlayers} in room`;
+    if (screen === 'lobby') roster.replaceChildren(...active.map((player, index) => row(player, index, false)));
+    if (screen === 'ended') {
+      resultRanks.replaceChildren(...leaders.map((player, index) => row(player, index, true)));
+      element('result-mvp').textContent = leaders[0] ? `✦ MVP · ${leaders[0].name}` : '';
+      element('result-kills').textContent = String(leaders.reduce((total, player) => total + player.kills, 0));
+      element('result-time').textContent = formatTime(elapsed);
+    }
+  }
+}
+
+function join(name: string) {
+  joinError.hidden = true;
+  joinButton.disabled = true;
+  socket.timeout(4000).emit('join', name, (error, reply) => {
+    joinButton.disabled = !socket.connected;
+    if (error || !reply?.ok) {
+      joinError.textContent = reply?.message ?? 'Could not reach the room. Try again.';
+      joinError.hidden = false;
+      return;
+    }
+    joinedName = name;
+    joined = true;
+    updateView();
+  });
+}
+
+setConnection(false);
+socket.on('connect', () => {
+  setConnection(true);
+  if (joinedName) join(joinedName);
+});
+socket.on('disconnect', () => {
+  joined = false;
+  snapshot = undefined;
+  setConnection(false);
+  updateView();
+});
+socket.on('state', state => {
+  snapshot = state;
+  receivedAt = performance.now();
+  updateView();
+});
+socket.on('effect', effect => {
+  if (joined) field.add(effect);
+});
+
+element<HTMLFormElement>('join-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const name = nickname.value.trim();
+  if (name && socket.connected) join(name);
+  else if (!name) {
+    joinError.textContent = 'Enter a nickname to join.';
+    joinError.hidden = false;
+    nickname.focus();
+  }
+});
+for (const id of ['start-button', 'restart-button']) {
+  element(id).addEventListener('click', () => socket.emit('start'));
+}
+element('lobby-button').addEventListener('click', () => socket.emit('lobby'));
+
+function toast(message: string) {
+  const node = element('toast');
+  node.textContent = message;
+  node.hidden = false;
+  window.clearTimeout(toastTimeout);
+  toastTimeout = window.setTimeout(() => { node.hidden = true; }, 3500);
+}
+
+for (const button of document.querySelectorAll('.copy-link')) {
+  button.addEventListener('click', async () => {
+    const link = new URL(location.pathname, location.origin).toString();
+    try {
+      await navigator.clipboard.writeText(link);
+      toast('Invite link copied');
+    } catch {
+      window.prompt('Copy this invite link', link);
+    }
+  });
+}
+
+function sendInput() {
+  if (screen !== 'playing' || !socket.connected) return;
+  const has = (one: string, other: string) => Number(keys.has(one) || keys.has(other));
+  const input: Input = {
+    x: has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'),
+    y: has('KeyS', 'ArrowDown') - has('KeyW', 'ArrowUp'),
+    bomb: keys.has('Space') || performance.now() < tapUntil,
+  };
+  const token = `${input.x},${input.y},${input.bomb}`;
+  if (token !== lastInput) {
+    lastInput = token;
+    socket.emit('input', input);
+  }
+}
+
+window.addEventListener('keydown', event => {
+  if (screen !== 'playing' || !directions.has(event.code)) return;
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
+  event.preventDefault();
+  if (event.code === 'Space' && !event.repeat) tapUntil = performance.now() + 80;
+  keys.add(event.code);
+  sendInput();
+});
+window.addEventListener('keyup', event => {
+  if (keys.delete(event.code)) {
+    event.preventDefault();
+    sendInput();
+  }
+});
+function releaseKeys() {
+  keys.clear();
+  tapUntil = 0;
+  sendInput();
+}
+window.addEventListener('blur', releaseKeys);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseKeys();
+});
+window.setInterval(sendInput, 34);
+
+function frame(now: number) {
+  const serverNow = snapshot ? snapshot.now + now - receivedAt : 0;
+  field.draw(now, snapshot, joined, socket.id, serverNow);
+  const player = snapshot?.players.find(candidate => candidate.id === socket.id);
+  const remaining = screen === 'playing' && player ? Math.max(0, player.readyAt - serverNow) : 0;
+  const percent = Math.round((1 - Math.min(1, remaining / GAME.bombCooldown)) * 100);
+  if (percent !== lastCooldown) {
+    lastCooldown = percent;
+    cooldownFill.style.width = `${percent}%`;
+    cooldownText.textContent = remaining > 0 ? `Reloading · ${(remaining / 1000).toFixed(1)}s` : 'Snowball ready';
+    cooldownText.parentElement!.classList.toggle('loading', remaining > 0);
+  }
+  requestAnimationFrame(frame);
+}
+
+updateView();
+requestAnimationFrame(frame);

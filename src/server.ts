@@ -1,0 +1,58 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { resolve } from 'node:path';
+import { Server } from 'socket.io';
+import { GAME, type ClientEvents, type ServerEvents } from './config';
+import { Match } from './game';
+
+const app = express();
+const server = createServer(app);
+const io = new Server<ClientEvents, ServerEvents>(server);
+const match = new Match();
+const broadcast = () => io.emit('state', match.snapshot(Date.now()));
+
+io.on('connection', socket => {
+  socket.emit('state', match.snapshot(Date.now()));
+  socket.on('join', (rawName, reply) => {
+    if (typeof reply !== 'function') return;
+    const name = typeof rawName === 'string' ? rawName.trim().slice(0, 16) : '';
+    if (!name) return reply({ ok: false, message: 'Enter a nickname to join.' });
+    if (!match.join(socket.id, name)) return reply({ ok: false, message: 'The room is full. Try again when a spot opens.' });
+    reply({ ok: true });
+    broadcast();
+  });
+  socket.on('start', () => {
+    if (!match.players.has(socket.id)) return;
+    match.start(Date.now());
+    broadcast();
+  });
+  socket.on('lobby', () => {
+    if (match.phase !== 'ended' || !match.players.has(socket.id)) return;
+    match.lobby();
+    broadcast();
+  });
+  socket.on('input', input => {
+    if (!input || !Number.isFinite(input.x) || !Number.isFinite(input.y)) return;
+    match.input(socket.id, {
+      x: Math.max(-1, Math.min(1, input.x)), y: Math.max(-1, Math.min(1, input.y)), bomb: input.bomb === true,
+    });
+  });
+  socket.on('disconnect', () => {
+    match.leave(socket.id);
+    broadcast();
+  });
+});
+
+setInterval(() => match.tick(Date.now(), effect => io.emit('effect', effect)), 1000 / GAME.tickRate);
+setInterval(broadcast, 1000 / GAME.snapshotRate);
+
+app.get('/healthz', (_request, response) => response.send('ok'));
+if (process.argv.includes('--vite')) {
+  const { createServer: createVite } = await import('vite');
+  const vite = await createVite({ server: { middlewareMode: true, hmr: { server } }, appType: 'spa' });
+  app.use(vite.middlewares);
+} else {
+  app.use(express.static(resolve('dist')));
+}
+const port = Number(process.env.PORT || 3000);
+server.listen(port, '0.0.0.0', () => console.log(`Snow Pang listening on http://localhost:${port}`));

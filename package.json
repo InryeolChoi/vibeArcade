@@ -1,0 +1,26 @@
+{
+  "name": "snow-pang-last-tower",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --import tsx src/server.ts --vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "node --import tsx src/server.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.4.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1224">
+  <meta name="description" content="A real-time co-op snowball defense game. Protect the last tower.">
+  <title>Snow Pang: Last Tower</title>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">❄</span>
+        <div><div class="brand-name">SNOW <span>PANG</span></div><div class="brand-sub">LAST TOWER</div></div>
+      </div>
+      <div class="connection"><i></i><span id="connection">Connecting</span></div>
+    </header>
+
+    <main class="game-layout">
+      <div class="main-column">
+        <section class="hud" aria-label="Match status">
+          <div class="hud-tower"><div class="stat-icon heart" aria-hidden="true">♥</div><div class="tower-stat"><div class="stat-label">TOWER INTEGRITY <strong id="hp">100<span> / 100</span></strong></div><div class="health-track" role="progressbar" aria-label="Tower integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-fill"></div></div></div></div>
+          <div class="hud-stat"><div class="stat-icon" aria-hidden="true">◷</div><div><div class="stat-label">SURVIVAL TIME</div><strong id="time">00:00</strong></div></div>
+          <div class="hud-stat"><div class="stat-icon wave" aria-hidden="true">≋</div><div><div class="stat-label">WAVE</div><strong id="wave">01</strong></div></div>
+        </section>
+
+        <section class="arena" aria-label="Frostpine Basin battlefield">
+          <canvas id="battlefield" width="1200" height="770"></canvas>
+          <div class="map-label"><span>✦</span> FROSTPINE BASIN</div>
+          <div class="arena-corner top-left"></div><div class="arena-corner top-right"></div>
+          <div class="arena-corner bottom-left"></div><div class="arena-corner bottom-right"></div>
+          <div id="veil" class="veil">
+            <section id="join-screen" class="panel" aria-labelledby="join-title">
+              <div class="hero-icon" aria-hidden="true">❄</div>
+              <h1 id="join-title">SNOW <span>PANG</span></h1>
+              <div class="subtitle"><i></i> LAST TOWER <i></i></div>
+              <p>Hold the line. Protect the last tower.</p>
+              <form id="join-form">
+                <label for="nickname">NICKNAME</label>
+                <input id="nickname" name="nickname" placeholder="Enter your nickname" maxlength="16" required autocomplete="nickname">
+                <button class="primary" id="join-button" type="submit">Join the defense <span aria-hidden="true">→</span></button>
+              </form>
+              <div class="panel-note">❄ <span>1–4 players</span><b>·</b><span>Real-time co-op</span></div>
+              <p id="join-error" class="error" role="alert" hidden></p>
+            </section>
+            <section id="lobby-screen" class="panel compact" aria-labelledby="lobby-title" hidden>
+              <div class="hero-icon" aria-hidden="true">❄</div>
+              <h2 id="lobby-title">The warming hut</h2>
+              <p>Rally your defenders or start solo.</p>
+              <div id="lobby-roster" class="lobby-roster"></div>
+              <button id="start-button" class="primary" type="button">Start defense <span aria-hidden="true">→</span></button>
+              <button class="secondary copy-link" type="button">Copy invite link</button>
+            </section>
+            <section id="result-screen" class="panel compact" aria-labelledby="result-title" hidden>
+              <div class="hero-icon fallen" aria-hidden="true">✧</div>
+              <h2 id="result-title">The tower has fallen</h2>
+              <div class="results-grid"><div><div class="stat-label">SURVIVED</div><strong id="result-time"></strong></div><div><div class="stat-label">TOTAL KNOCKOUTS</div><strong id="result-kills"></strong></div></div>
+              <div id="result-mvp" class="mvp"></div>
+              <ol id="result-ranks" class="results-list"></ol>
+              <button id="restart-button" class="primary" type="button">Play again <span aria-hidden="true">↻</span></button>
+              <button id="lobby-button" class="secondary" type="button">Back to lobby</button>
+            </section>
+          </div>
+        </section>
+
+        <footer class="controls" aria-label="Game controls">
+          <div class="control"><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span><span class="alternate">/ Arrow keys</span></div>
+          <div class="control"><kbd class="space">SPACE</kbd><span>Drop snowball</span></div>
+          <div class="cooldown"><i></i><span id="cooldown-text">Snowball ready</span><div class="cooldown-track"><div id="cooldown-fill"></div></div></div>
+        </footer>
+      </div>
+
+      <aside class="sidebar">
+        <section class="side-card ranking">
+          <div class="card-heading"><div><div class="eyebrow">LIVE SCOREBOARD</div><h2>Defenders</h2></div><span class="card-icon" aria-hidden="true">♜</span></div>
+          <div class="table-heading"><span>PLAYER</span><span>KOs</span></div>
+          <ol id="ranking"></ol>
+          <div class="room-count"><span><i></i> <span id="player-count">0 / 4 in room</span></span><button class="copy-link copy-small" type="button" aria-label="Copy invite link" title="Copy invite link">↗</button></div>
+        </section>
+
+        <section class="side-card field-guide">
+          <div class="card-heading"><div><div class="eyebrow">FIELD GUIDE</div><h2>Snowball basics</h2></div><span class="card-icon" aria-hidden="true">✧</span></div>
+          <div class="guide-row"><span class="guide-icon snow" aria-hidden="true">❄</span><div><strong>Drop a snowball</strong><p>It bursts after 1.5 seconds.</p></div></div>
+          <div class="guide-row"><span class="guide-icon target" aria-hidden="true">⊙</span><div><strong>Catch a crowd</strong><p>One blast can clear a whole pack.</p></div></div>
+          <div class="guide-row"><span class="guide-icon shield" aria-hidden="true">♢</span><div><strong>Protect the tower</strong><p>Cover different sides with your team.</p></div></div>
+        </section>
+        <div class="sidebar-footer"><span aria-hidden="true">✦</span> SNOW PANG: LAST TOWER</div>
+      </aside>
+    </main>
+    <div id="toast" class="toast" role="status" hidden></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
