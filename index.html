@@ -66,12 +66,17 @@
               <div class="results-grid"><div><div class="stat-label">생존 시간</div><strong id="result-time"></strong></div><div><div class="stat-label">전체 처치 수</div><strong id="result-kills"></strong></div></div>
               <div id="result-mvp" class="mvp"></div>
               <ol id="result-ranks" class="results-list"></ol>
+              <section id="upgrades" hidden aria-label="개인 강화">
+                <div id="upgrade-title" aria-live="polite"></div>
+                <div id="upgrade-options"></div>
+              </section>
               <button id="restart-button" class="primary" type="button">재경기 <span aria-hidden="true">↻</span></button>
               <button id="lobby-button" class="secondary" type="button">대기실로 돌아가기</button>
             </section>
           </div>
         </section>
 
+        <div id="pending-upgrades"></div>
         <div id="touch-controls" hidden>
           <div class="pad">
             <button data-key="KeyW" aria-label="위로 이동">▲</button>

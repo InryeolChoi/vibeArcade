@@ -1,4 +1,4 @@
-import { onFault, CENTER, COLORS, GAME, type Bomb, type Difficulty, type Effect, type Enemy, type Input, type Phase, type Player, type Snapshot } from './config';
+import { availablePoints, multiplier, upgradeKeys, type Upgrade, onFault, CENTER, COLORS, GAME, type Bomb, type Difficulty, type Effect, type Enemy, type Input, type Phase, type Player, type Snapshot } from './config';
 
 const idle: Input = { x: 0, y: 0, bomb: false };
 
@@ -30,11 +30,14 @@ export class Match {
     if (this.players.has(id)) return true;
     if (this.players.size >= GAME.maxPlayers) return false;
     const previous = this.departed.findIndex(player => player.name === name);
-    const kills = previous < 0 ? 0 : this.departed.splice(previous, 1)[0].kills;
+    const returning = previous < 0 ? undefined : this.departed.splice(previous, 1)[0];
     const color = COLORS.find(candidate => ![...this.players.values()].some(player => player.color === candidate))!;
     const angle = COLORS.indexOf(color) * 2 * Math.PI / GAME.maxPlayers + Math.PI / 6;
     this.players.set(id, {
-      id, name, color, kills, readyAt: 0, facing: 1,
+      id, name, color, kills: returning?.kills ?? 0,
+      level: returning?.level ?? 1,
+      upgrades: returning?.upgrades ?? { radius: 0, cooldown: 0, speed: 0 },
+      readyAt: 0, facing: 1,
       x: CENTER.x + Math.cos(angle) * 101, y: CENTER.y + Math.sin(angle) * 101,
     });
     return true;
@@ -86,6 +89,14 @@ export class Match {
     this.nextSpawn = now + GAME.firstSpawn;
   }
 
+  upgrade(id: string, key: Upgrade, points: number) {
+    const player = this.players.get(id);
+    if (!player || !upgradeKeys.includes(key)) return;
+    const available = availablePoints(player);
+    if (available <= 0 || points !== available) return;
+    player.upgrades[key]++;
+  }
+
   input(id: string, input: Input) {
     if (this.phase !== 'playing' || !this.players.has(id)) return;
     this.inputs.set(id, input);
@@ -123,13 +134,18 @@ export class Match {
       const magnitude = Math.max(1, Math.hypot(x, y));
       const slowed = this.storm && !this.storm.warning &&
         Math.hypot(player.x - this.storm.x, player.y - this.storm.y) <= GAME.stormRadius;
-      const step = GAME.playerSpeed * dt / magnitude * (slowed ? GAME.stormSpeed : 1);
+      const speed = GAME.playerSpeed * multiplier('speed', player.upgrades.speed);
+      const step = speed * dt / magnitude * (slowed ? GAME.stormSpeed : 1);
       player.x = Math.max(GAME.playerMargin, Math.min(GAME.width - GAME.playerMargin, player.x + x * step));
       player.y = Math.max(GAME.playerMargin, Math.min(GAME.height - GAME.playerMargin, player.y + y * step));
       if (x) player.facing = Math.sign(x);
       if (bomb && !onFault(player, this.quake) && now >= player.readyAt) {
-        this.bombs.push({ id: ++this.nextId, x: player.x, y: player.y, owner: player.id, detonatesAt: now + GAME.bombFuse });
-        player.readyAt = now + GAME.bombCooldown;
+        this.bombs.push({
+          id: ++this.nextId, x: player.x, y: player.y, owner: player.id,
+          radius: GAME.bombRadius * multiplier('radius', player.upgrades.radius),
+          detonatesAt: now + GAME.bombFuse,
+        });
+        player.readyAt = now + GAME.bombCooldown * multiplier('cooldown', player.upgrades.cooldown);
       }
     }
 
@@ -141,12 +157,12 @@ export class Match {
 
     this.bombs = this.bombs.filter(bomb => {
       if (bomb.detonatesAt > now) return true;
-      const victims = this.enemies.filter(enemy => Math.hypot(enemy.x - bomb.x, enemy.y - bomb.y) <= GAME.bombRadius);
+      const victims = this.enemies.filter(enemy => Math.hypot(enemy.x - bomb.x, enemy.y - bomb.y) <= bomb.radius);
       const victimIds = new Set(victims.map(enemy => enemy.id));
       this.enemies = this.enemies.filter(enemy => !victimIds.has(enemy.id));
       const player = this.players.get(bomb.owner);
       if (player) player.kills += victims.length;
-      emit({ kind: 'blast', x: bomb.x, y: bomb.y, victims });
+      emit({ kind: 'blast', radius: bomb.radius, x: bomb.x, y: bomb.y, victims });
       return false;
     });
 
@@ -159,7 +175,7 @@ export class Match {
       if (distance <= GAME.towerRadius + step) {
         if (this.hp > 0) {
           this.hp = Math.max(0, this.hp - GAME.towerDamage);
-          emit({ kind: 'hit', x: enemy.x, y: enemy.y, victims: [] });
+          emit({ kind: 'hit', radius: 0, x: enemy.x, y: enemy.y, victims: [] });
         }
         return false;
       }
@@ -167,7 +183,10 @@ export class Match {
       enemy.y += dy * step / distance;
       return true;
     });
-    if (this.hp === 0) this.phase = 'ended';
+    if (this.hp === 0) {
+      this.phase = 'ended';
+      for (const player of this.players.values()) player.level++;
+    }
   }
 
   private spawn() {

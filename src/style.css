@@ -198,3 +198,22 @@ body { word-break:keep-all }
 #lobby-screen .hero-icon { display:none }
 #lobby-screen { max-height:420px; overflow:auto }
 .player-row small { flex:none }
+#pending-upgrades:empty, #pending-upgrades:has([hidden]), #result-screen .hero-icon { display:none }
+#pending-upgrades { width:min(100%, 480px); margin:auto; padding:10px; border:1px solid #42657b; border-radius:12px; background:#142740 }
+#result-screen { width:min(100%,440px); max-height:420px; overflow:auto }
+#result-screen .results-list { max-height:96px }
+#upgrades { text-align:center; margin-bottom:10px }
+#upgrade-title { font-size:13px; font-weight:800; color:#ffe196; margin:6px 0 }
+#upgrade-options { display:grid; grid-template-columns:repeat(3,1fr); gap:5px }
+#upgrade-options button {
+  border:1px solid #4c969e; border-radius:8px; background:#1a4155;
+  color:#e1ffff; font-size:13px; font-weight:750; padding:8px 1px;
+}
+#upgrade-options button:enabled:hover { background:#276174 }
+#upgrade-options button:disabled { opacity:1; cursor:default; background:#152942; border-color:#324b63 }
+#upgrade-options span { display:block; color:var(--cyan); font-size:11px; margin-top:4px }
+@media (max-width:480px) {
+  #result-screen { padding-inline:10px }
+  #upgrade-options span { font-size:10px }
+  #result-screen .rank-number, #result-screen .avatar { display:none }
+}

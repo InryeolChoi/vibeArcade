@@ -30,6 +30,9 @@ io.on('connection', socket => {
     const text = raw.trim().slice(0, 150);
     if (text) io.to('players').emit('chat', { name: player.name, color: player.color, text });
   });
+  socket.on('upgrade', (key, points) => {
+    match.upgrade(socket.id, key, points);
+  });
   socket.on('difficulty', level => {
     if (socket.id !== match.captain || match.phase !== 'lobby') return;
     if (typeof level !== 'string' || !Object.hasOwn(GAME.difficulty, level)) return;

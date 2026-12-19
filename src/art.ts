@@ -360,7 +360,7 @@ export class Battlefield {
       }
       queue.push({ y: CENTER.y, draw: () => tower(ctx, CENTER.x, CENTER.y, now, hit, state.phase === 'ended') });
       for (const bomb of state.bombs) {
-        queue.push({ y: bomb.y, draw: () => this.bomb(bomb.x, bomb.y, Math.max(0, bomb.detonatesAt - serverNow)) });
+        queue.push({ y: bomb.y, draw: () => this.bomb(bomb.x, bomb.y, bomb.radius, Math.max(0, bomb.detonatesAt - serverNow)) });
       }
       const smooth = (id: string | number, point: Point) => {
         const last = this.positions.get(id) ?? point;
@@ -408,12 +408,12 @@ export class Battlefield {
     }
   }
 
-  private bomb(x: number, y: number, remaining: number) {
+  private bomb(x: number, y: number, radius: number, remaining: number) {
     const ctx = this.ctx;
     const progress = 1 - remaining / GAME.bombFuse;
     ctx.beginPath();
     ctx.setLineDash([5, 9]);
-    ctx.arc(x, y, GAME.bombRadius, 0, Math.PI * 2);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.strokeStyle = progress > .77 ? '#efffffac' : '#edffff43';
     ctx.lineWidth = 1.5;
     ctx.stroke();
@@ -430,7 +430,7 @@ export class Battlefield {
     ctx.save();
     if (effect.kind === 'blast' && age < 460) {
       const t = age / 460;
-      const radius = GAME.bombRadius * (1 - (1 - t) ** 3);
+      const radius = effect.radius * (1 - (1 - t) ** 3);
       const flash = ctx.createRadialGradient(effect.x, effect.y, 0, effect.x, effect.y, Math.max(1, radius));
       flash.addColorStop(0, `rgba(242,255,255,${(1 - t) * .7})`);
       flash.addColorStop(1, '#b6f7ff00');

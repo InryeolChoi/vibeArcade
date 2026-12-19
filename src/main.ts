@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { Battlefield } from './art';
-import { onFault, GAME, type ClientEvents, type Input, type Player, type ServerEvents, type Snapshot } from './config';
+import { availablePoints, multiplier, upgradeKeys, onFault, GAME, type ClientEvents, type Input, type Player, type ServerEvents, type Snapshot } from './config';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -82,6 +82,12 @@ function row(player: Player | undefined, index: number, showKills: boolean) {
     li.append(badge);
   }
   li.append(name);
+  if (player && showKills) {
+    const level = document.createElement('small');
+    level.textContent = `Lv.${player.level}`;
+    level.style.color = player.color;
+    li.append(level);
+  }
   if (showKills) {
     const kills = document.createElement('span');
     kills.className = 'player-kills';
@@ -89,6 +95,47 @@ function row(player: Player | undefined, index: number, showKills: boolean) {
     li.append(kills);
   }
   return li;
+}
+
+const upgrades = element('upgrades');
+const options = element('upgrade-options');
+let upgradeStamp = '';
+
+function showUpgrades(player?: Player) {
+  const stamp = JSON.stringify([screen, player?.level, player?.upgrades]);
+  if (stamp === upgradeStamp) return;
+  upgradeStamp = stamp;
+  upgrades.hidden = true;
+  if (!player || !joined) return;
+
+  const points = availablePoints(player);
+  if (screen === 'ended') {
+    resultScreen.insertBefore(upgrades, element('restart-button'));
+  } else if (points > 0) {
+    element('pending-upgrades').append(upgrades);
+  } else return;
+
+  upgrades.hidden = false;
+  element('upgrade-title').textContent = points
+    ? `레벨 ${player.level} · 개인 강화 선택 (${points}점)`
+    : `레벨 ${player.level} · 강화 적용 완료`;
+  options.replaceChildren();
+  for (const key of upgradeKeys) {
+    const rank = player.upgrades[key];
+    const percent = (n: number) => ((multiplier(key, n) - 1) * 100).toFixed(1) + '%';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.disabled = points === 0;
+    button.textContent = GAME.upgrades[key].label;
+    const value = document.createElement('span');
+    value.textContent = points ? `${percent(rank)} → ${percent(rank + 1)}` : percent(rank);
+    button.append(value);
+    button.addEventListener('click', () => {
+      if (socket.connected) socket.emit('upgrade', key, points);
+      button.blur();
+    });
+    options.append(button);
+  }
 }
 
 function updateView() {
@@ -111,6 +158,7 @@ function updateView() {
     }
   }
 
+  showUpgrades(snapshot?.players.find(player => player.id === socket.id));
   difficulty.disabled = !joined || snapshot?.captain !== socket.id;
   const level = snapshot?.difficulty ?? '중';
   if (element('level').textContent !== level) element('level').textContent = level;
@@ -128,7 +176,7 @@ function updateView() {
 
   const active = [...(snapshot?.players ?? [])].sort((a, b) => b.kills - a.kills);
   const leaders = [...active, ...(snapshot?.departed ?? [])].sort((a, b) => b.kills - a.kills);
-  const stamp = JSON.stringify([leaders.map(({ id, name, kills, color }) => [id, name, kills, color]), active.length, snapshot?.captain, socket.id, screen]);
+  const stamp = JSON.stringify([leaders.map(({ id, name, kills, color, level }) => [id, name, kills, color, level]), active.length, snapshot?.captain, socket.id, screen]);
   if (stamp !== lastRank) {
     lastRank = stamp;
     ranking.replaceChildren(...Array.from({ length: GAME.maxPlayers }, (_, index) => row(active[index], index, true)));
@@ -333,7 +381,8 @@ function frame(now: number) {
   field.draw(now, snapshot, joined, socket.id, serverNow);
   const player = snapshot?.players.find(candidate => candidate.id === socket.id);
   const remaining = screen === 'playing' && player ? Math.max(0, player.readyAt - serverNow) : 0;
-  const percent = Math.round((1 - Math.min(1, remaining / GAME.bombCooldown)) * 100);
+  const cooldown = GAME.bombCooldown * multiplier('cooldown', player?.upgrades.cooldown ?? 0);
+  const percent = Math.round((1 - Math.min(1, remaining / cooldown)) * 100);
   const blocked = screen === 'playing' && player && onFault(player, snapshot?.quake);
   const status = blocked ? -2 : percent;
   if (status !== lastCooldown) {

@@ -24,6 +24,12 @@ export const GAME = {
   bombFuse: 1500,
   bombCooldown: 1050,
   bombRadius: 151,
+  upgrades: {
+    radius: { label: '폭발 반경', limit: 0.8 },
+    cooldown: { label: '설치 대기', limit: -0.6 },
+    speed: { label: '이동 속도', limit: 0.6 },
+  },
+  halfBonusRank: 5,
   waveDuration: 18_000,
   firstSpawn: 600,
   spawnInterval: 930,
@@ -43,13 +49,26 @@ export const CENTER = { x: GAME.width / 2, y: GAME.height / 2 };
 
 export type Point = { x: number; y: number };
 export type Phase = 'lobby' | 'playing' | 'ended';
+export type Upgrade = keyof typeof GAME.upgrades;
+export const upgradeKeys = Object.keys(GAME.upgrades) as Upgrade[];
 export type Player = Point & {
+  level: number;
+  upgrades: Record<Upgrade, number>;
   id: string; name: string; color: string; kills: number; facing: number; readyAt: number;
 };
+export function availablePoints(player: Player) {
+  return player.level - 1 - player.upgrades.radius - player.upgrades.cooldown - player.upgrades.speed;
+}
+
+// Diminishing gains keep long sessions playable without a hard level cap.
+export function multiplier(key: Upgrade, rank: number) {
+  return 1 + GAME.upgrades[key].limit * rank / (GAME.halfBonusRank + rank);
+}
+
 export type Enemy = Point & { id: number; variant: number; speed: number };
-export type Bomb = Point & { id: number; owner: string; detonatesAt: number };
+export type Bomb = Point & { id: number; owner: string; radius: number; detonatesAt: number };
 export type Input = Point & { bomb: boolean };
-export type Effect = Point & { kind: 'blast' | 'hit'; victims: Point[] };
+export type Effect = Point & { radius: number; kind: 'blast' | 'hit'; victims: Point[] };
 export type Storm = Point & { warning: boolean };
 export type Difficulty = keyof typeof GAME.difficulty;
 export type Quake = { vertical: boolean; warning: boolean };
@@ -72,6 +91,7 @@ export type Snapshot = {
 export type Reply = (result: { ok: boolean; message?: string }) => void;
 export type ChatMessage = Pick<Player, 'name' | 'color'> & { text: string };
 export interface ClientEvents {
+  upgrade: (key: Upgrade, points: number) => void;
   difficulty: (level: Difficulty) => void;
   quakes: (enabled: boolean) => void;
   storms: (enabled: boolean) => void;
