@@ -160,3 +160,31 @@ kbd.space{padding-inline:8px;letter-spacing:.06em}
   #touch-controls:not([hidden]) { position:absolute; inset:auto 0 55px; z-index:3; pointer-events:none }
   #touch-controls button { pointer-events:auto }
 }
+body { word-break:keep-all }
+.stat-label,.eyebrow,.table-heading,.panel label,.map-label { font-size:11px; letter-spacing:0 }
+.panel h1 { letter-spacing:-.04em }
+.panel .storm-option { display:flex; align-items:center; gap:6px; margin:12px 0; cursor:pointer; color:var(--cyan) }
+.storm-option span { font-weight:500; color:#ccdaef }
+.panel .storm-option input { width:17px; height:17px; margin:0; accent-color:var(--cyan) }
+.lobby-roster,.results-list { grid-template-columns:repeat(2,minmax(0,1fr)); max-height:112px; overflow:auto }
+.compact .player-row { gap:4px; font-size:11px }
+#chat:not([hidden]) ~ .field-guide { display:none }
+#chat { min-width:0 }
+#messages { height:clamp(100px,17dvh,220px); overflow:auto; font-size:13px; line-height:1.55; margin-bottom:10px; overflow-wrap:anywhere; border-top:1px solid var(--line) }
+#messages:empty::before { content:'동료와 방어할 방향을 정해 보세요.'; display:block; color:#a5b9d2; padding-top:12px }
+#messages p { margin:6px 0 }
+#messages strong { margin-right:4px }
+#chat-form { display:flex; gap:6px }
+#message { min-width:0; flex:1; padding:8px; background:#0d192d; border:1px solid #39506a; border-radius:7px; font-size:14px }
+#chat-form button { border:0; border-radius:7px; background:var(--cyan); color:#102538; font-weight:800; font-size:13px; padding:0 10px }
+@media(max-width:740px) {
+  #chat,.sidebar:has(#chat:not([hidden])) .ranking { grid-column:1/-1 }
+  #chat { grid-row:1 }
+  #message { font-size:16px }
+  #messages { height:90px }
+  #chat .card-heading { margin-bottom:7px }
+  .stat-label { font-size:9px }
+  #ranking { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ranking:has(+ #chat[hidden]) #ranking { grid-template-columns:1fr }
+}
+@media(pointer:coarse) { #chat kbd { display:none } }

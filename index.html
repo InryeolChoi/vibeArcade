@@ -1,101 +1,110 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1224">
-  <meta name="description" content="A real-time co-op snowball defense game. Protect the last tower.">
+  <meta name="description" content="눈덩이를 터뜨려 동료들과 마지막 얼음 첨탑을 지키세요.">
   <link rel="icon" href="data:,">
-  <title>Snow Pang: Last Tower</title>
+  <title>스노우팡: 마지막 첨탑</title>
 </head>
 <body>
   <div class="app">
     <header class="header">
       <div class="brand">
         <span class="brand-icon" aria-hidden="true">❄</span>
-        <div><div class="brand-name">SNOW <span>PANG</span></div><div class="brand-sub">LAST TOWER</div></div>
+        <div><div class="brand-name">스노우<span>팡</span></div><div class="brand-sub">마지막 첨탑</div></div>
       </div>
-      <div class="connection"><i></i><span id="connection">Connecting</span></div>
+      <div class="connection"><i></i><span id="connection">연결 중</span></div>
     </header>
 
     <main class="game-layout">
       <div class="main-column">
-        <section class="hud" aria-label="Match status">
-          <div class="hud-tower"><div class="stat-icon heart" aria-hidden="true">♥</div><div class="tower-stat"><div class="stat-label">TOWER INTEGRITY <strong id="hp">100<span> / 100</span></strong></div><div class="health-track" role="progressbar" aria-label="Tower integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-fill"></div></div></div></div>
-          <div class="hud-stat"><div class="stat-icon" aria-hidden="true">◷</div><div><div class="stat-label">SURVIVAL TIME</div><strong id="time">00:00</strong></div></div>
-          <div class="hud-stat"><div class="stat-icon wave" aria-hidden="true">≋</div><div><div class="stat-label">WAVE</div><strong id="wave">01</strong></div></div>
+        <section class="hud" aria-label="경기 현황">
+          <div class="hud-tower"><div class="stat-icon heart" aria-hidden="true">♥</div><div class="tower-stat"><div class="stat-label">첨탑 체력 <strong id="hp">100<span> / 100</span></strong></div><div class="health-track" role="progressbar" aria-label="첨탑 체력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-fill"></div></div></div></div>
+          <div class="hud-stat"><div class="stat-icon" aria-hidden="true">◷</div><div><div class="stat-label">생존 시간</div><strong id="time">00:00</strong></div></div>
+          <div class="hud-stat"><div class="stat-icon wave" aria-hidden="true">≋</div><div><div class="stat-label">웨이브</div><strong id="wave">01</strong></div></div>
         </section>
 
-        <section class="arena" aria-label="Frostpine Basin battlefield">
+        <section class="arena" aria-label="눈솔 분지 전장">
           <canvas id="battlefield" width="1200" height="770"></canvas>
-          <div class="map-label"><span>✦</span> FROSTPINE BASIN</div>
+          <div class="map-label"><span>✦</span> 눈솔 분지</div>
           <div class="arena-corner top-left"></div><div class="arena-corner top-right"></div>
           <div class="arena-corner bottom-left"></div><div class="arena-corner bottom-right"></div>
           <div id="veil" class="veil">
             <section id="join-screen" class="panel" aria-labelledby="join-title">
               <div class="hero-icon" aria-hidden="true">❄</div>
-              <h1 id="join-title">SNOW <span>PANG</span></h1>
-              <div class="subtitle"><i></i> LAST TOWER <i></i></div>
-              <p>Hold the line. Protect the last tower.</p>
+              <h1 id="join-title">스노우<span>팡</span></h1>
+              <div class="subtitle"><i></i> 마지막 첨탑 <i></i></div>
+              <p>눈사람 군단을 막고 마지막 첨탑을 지켜요!</p>
               <form id="join-form">
-                <label for="nickname">NICKNAME</label>
-                <input id="nickname" name="nickname" placeholder="Enter your nickname" maxlength="16" required autocomplete="nickname">
-                <button class="primary" id="join-button" type="submit">Join the defense <span aria-hidden="true">→</span></button>
+                <label for="nickname">닉네임</label>
+                <input id="nickname" name="nickname" placeholder="닉네임을 입력하세요" maxlength="16" required autocomplete="nickname">
+                <button class="primary" id="join-button" type="submit">게임 참여 <span aria-hidden="true">→</span></button>
               </form>
-              <div class="panel-note">❄ <span>1–4 players</span><b>·</b><span>Real-time co-op</span></div>
+              <div class="panel-note">❄ <span>1~6인</span><b>·</b><span>실시간 협동</span></div>
               <p id="join-error" class="error" role="alert" hidden></p>
             </section>
             <section id="lobby-screen" class="panel compact" aria-labelledby="lobby-title" hidden>
               <div class="hero-icon" aria-hidden="true">❄</div>
-              <h2 id="lobby-title">The warming hut</h2>
-              <p>Rally your defenders or start solo.</p>
+              <h2 id="lobby-title">대기실</h2>
+              <p>친구를 초대하거나 혼자 시작할 수 있어요.</p>
               <div id="lobby-roster" class="lobby-roster"></div>
-              <button id="start-button" class="primary" type="button">Start defense <span aria-hidden="true">→</span></button>
-              <button class="secondary copy-link" type="button">Copy invite link</button>
+              <label class="storm-option"><input type="checkbox" id="storms">눈보라 <span>주기적으로 일부 지역 이동 속도 감소</span></label>
+              <button id="start-button" class="primary" type="button">게임 시작 <span aria-hidden="true">→</span></button>
+              <button class="secondary copy-link" type="button">초대 링크 복사</button>
             </section>
             <section id="result-screen" class="panel compact" aria-labelledby="result-title" hidden>
               <div class="hero-icon fallen" aria-hidden="true">✧</div>
-              <h2 id="result-title">The tower has fallen</h2>
-              <div class="results-grid"><div><div class="stat-label">SURVIVED</div><strong id="result-time"></strong></div><div><div class="stat-label">TOTAL KNOCKOUTS</div><strong id="result-kills"></strong></div></div>
+              <h2 id="result-title">첨탑이 무너졌어요</h2>
+              <div class="results-grid"><div><div class="stat-label">생존 시간</div><strong id="result-time"></strong></div><div><div class="stat-label">전체 처치 수</div><strong id="result-kills"></strong></div></div>
               <div id="result-mvp" class="mvp"></div>
               <ol id="result-ranks" class="results-list"></ol>
-              <button id="restart-button" class="primary" type="button">Play again <span aria-hidden="true">↻</span></button>
-              <button id="lobby-button" class="secondary" type="button">Back to lobby</button>
+              <button id="restart-button" class="primary" type="button">재경기 <span aria-hidden="true">↻</span></button>
+              <button id="lobby-button" class="secondary" type="button">대기실로 돌아가기</button>
             </section>
           </div>
         </section>
 
         <div id="touch-controls" hidden>
           <div class="pad">
-            <button data-key="KeyW" aria-label="Move up">▲</button>
-            <button data-key="KeyA" aria-label="Move left">◀</button>
-            <button data-key="KeyS" aria-label="Move down">▼</button>
-            <button data-key="KeyD" aria-label="Move right">▶</button>
+            <button data-key="KeyW" aria-label="위로 이동">▲</button>
+            <button data-key="KeyA" aria-label="왼쪽으로 이동">◀</button>
+            <button data-key="KeyS" aria-label="아래로 이동">▼</button>
+            <button data-key="KeyD" aria-label="오른쪽으로 이동">▶</button>
           </div>
-          <button data-key="Space" aria-label="Drop snowball">❄</button>
+          <button data-key="Space" aria-label="눈덩이 설치">❄</button>
         </div>
-        <footer class="controls" aria-label="Game controls">
-          <div class="control"><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span><span class="alternate">/ Arrow keys</span></div>
-          <div class="control"><kbd class="space">SPACE</kbd><span>Drop snowball</span></div>
-          <div class="cooldown"><i></i><span id="cooldown-text">Snowball ready</span><div class="cooldown-track"><div id="cooldown-fill"></div></div></div>
+        <footer class="controls" aria-label="조작법">
+          <div class="control"><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>이동</span><span class="alternate">/ 방향키</span></div>
+          <div class="control"><kbd class="space">SPACE</kbd><span>눈덩이 설치</span></div>
+          <div class="cooldown"><i></i><span id="cooldown-text">눈덩이 준비 완료</span><div class="cooldown-track"><div id="cooldown-fill"></div></div></div>
         </footer>
       </div>
 
       <aside class="sidebar">
         <section class="side-card ranking">
-          <div class="card-heading"><div><div class="eyebrow">LIVE SCOREBOARD</div><h2>Defenders</h2></div><span class="card-icon" aria-hidden="true">♜</span></div>
-          <div class="table-heading"><span>PLAYER</span><span>KOs</span></div>
+          <div class="card-heading"><div><div class="eyebrow">실시간 순위</div><h2>수비대</h2></div><span class="card-icon" aria-hidden="true">♜</span></div>
+          <div class="table-heading"><span>플레이어</span><span>처치</span></div>
           <ol id="ranking"></ol>
-          <div class="room-count"><span><i></i> <span id="player-count">0 / 4 in room</span></span><button class="copy-link copy-small" type="button" aria-label="Copy invite link" title="Copy invite link">↗</button></div>
+          <div class="room-count"><span><i></i> <span id="player-count">0 / 6명 참여 중</span></span><button class="copy-link copy-small" type="button" aria-label="초대 링크 복사" title="초대 링크 복사">↗</button></div>
         </section>
 
-        <section class="side-card field-guide">
-          <div class="card-heading"><div><div class="eyebrow">FIELD GUIDE</div><h2>Snowball basics</h2></div><span class="card-icon" aria-hidden="true">✧</span></div>
-          <div class="guide-row"><span class="guide-icon snow" aria-hidden="true">❄</span><div><strong>Drop a snowball</strong><p>It bursts after 1.5 seconds.</p></div></div>
-          <div class="guide-row"><span class="guide-icon target" aria-hidden="true">⊙</span><div><strong>Catch a crowd</strong><p>One blast can clear a whole pack.</p></div></div>
-          <div class="guide-row"><span class="guide-icon shield" aria-hidden="true">♢</span><div><strong>Protect the tower</strong><p>Cover different sides with your team.</p></div></div>
+        <section class="side-card" id="chat" aria-label="팀 채팅" hidden>
+          <div class="card-heading"><h2>팀 채팅</h2><kbd>Enter</kbd></div>
+          <div id="messages" role="log" aria-label="팀 대화" aria-live="polite"></div>
+          <form id="chat-form">
+            <input id="message" aria-label="채팅 메시지" placeholder="메시지 입력" maxlength="150" autocomplete="off" enterkeyhint="send">
+            <button type="submit">전송</button>
+          </form>
         </section>
-        <div class="sidebar-footer"><span aria-hidden="true">✦</span> SNOW PANG: LAST TOWER</div>
+        <section class="side-card field-guide">
+          <div class="card-heading"><div><div class="eyebrow">플레이 가이드</div><h2>첨탑 방어법</h2></div><span class="card-icon" aria-hidden="true">✧</span></div>
+          <div class="guide-row"><span class="guide-icon snow" aria-hidden="true">❄</span><div><strong>눈덩이 설치</strong><p>설치 후 1.5초 뒤에 터져요.</p></div></div>
+          <div class="guide-row"><span class="guide-icon target" aria-hidden="true">⊙</span><div><strong>한 번에 여러 마리 처치</strong><p>눈사람이 모일 곳을 노리세요.</p></div></div>
+          <div class="guide-row"><span class="guide-icon shield" aria-hidden="true">♢</span><div><strong>첨탑 지키기</strong><p>동료와 방향을 나눠 맡으세요.</p></div></div>
+        </section>
+        <div class="sidebar-footer"><span aria-hidden="true">✦</span> 스노우팡: 마지막 첨탑</div>
       </aside>
     </main>
     <div id="toast" class="toast" role="status" hidden></div>

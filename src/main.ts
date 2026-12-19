@@ -30,6 +30,10 @@ const connection = element('connection');
 const healthFill = element('health-fill');
 const cooldownFill = element('cooldown-fill');
 const cooldownText = element('cooldown-text');
+const chat = element('chat');
+const messages = element('messages');
+const message = element<HTMLInputElement>('message');
+const storms = element<HTMLInputElement>('storms');
 const keys = new Set<string>();
 const directions = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space']);
 
@@ -51,7 +55,7 @@ const formatTime = (ms: number) => {
 
 function setConnection(online: boolean) {
   connection.parentElement!.classList.toggle('online', online);
-  connection.textContent = online ? 'Server online' : 'Connecting';
+  connection.textContent = online ? '서버 연결됨' : '연결 중';
   joinButton.disabled = !online;
 }
 
@@ -66,7 +70,7 @@ function row(player: Player | undefined, index: number, showKills: boolean) {
   dot.style.background = player?.color ?? '#2d405c';
   const name = document.createElement('span');
   name.className = 'player-name';
-  name.textContent = player ? player.name + (player.id === socket.id ? ' (you)' : '') : 'Open slot';
+  name.textContent = player ? player.name + (player.id === socket.id ? ' (나)' : '') : '빈자리';
   li.append(place, dot, name);
   if (showKills) {
     const kills = document.createElement('span');
@@ -82,6 +86,7 @@ function updateView() {
   const nextScreen = phase ?? 'join';
   if (screen !== nextScreen) {
     screen = nextScreen;
+    chat.hidden = !joined;
     joinScreen.hidden = screen !== 'join';
     lobbyScreen.hidden = screen !== 'lobby';
     resultScreen.hidden = screen !== 'ended';
@@ -96,6 +101,7 @@ function updateView() {
     }
   }
 
+  storms.checked = snapshot?.stormsEnabled ?? false;
   const hp = snapshot?.hp ?? GAME.towerHealth;
   const elapsed = snapshot?.elapsed ?? 0;
   element('hp').firstChild!.textContent = String(hp);
@@ -111,7 +117,7 @@ function updateView() {
   if (stamp !== lastRank) {
     lastRank = stamp;
     ranking.replaceChildren(...Array.from({ length: GAME.maxPlayers }, (_, index) => row(active[index], index, true)));
-    element('player-count').textContent = `${active.length} / ${GAME.maxPlayers} in room`;
+    element('player-count').textContent = `${active.length} / ${GAME.maxPlayers}명 참여 중`;
     if (screen === 'lobby') roster.replaceChildren(...active.map((player, index) => row(player, index, false)));
     if (screen === 'ended') {
       resultRanks.replaceChildren(...leaders.map((player, index) => row(player, index, true)));
@@ -128,7 +134,7 @@ function join(name: string) {
   socket.timeout(4000).emit('join', name, (error, reply) => {
     joinButton.disabled = !socket.connected;
     if (error || !reply?.ok) {
-      joinError.textContent = reply?.message ?? 'Could not reach the room. Try again.';
+      joinError.textContent = reply?.message ?? '서버 연결에 실패했어요. 다시 시도해 주세요.';
       joinError.hidden = false;
       return;
     }
@@ -149,6 +155,8 @@ socket.on('connect', () => {
   if (joinedName) join(joinedName);
 });
 socket.on('disconnect', () => {
+  messages.replaceChildren();
+  message.value = '';
   joined = false;
   snapshot = undefined;
   setConnection(false);
@@ -168,7 +176,7 @@ element<HTMLFormElement>('join-form').addEventListener('submit', event => {
   const name = nickname.value.trim();
   if (name && socket.connected) join(name);
   else if (!name) {
-    joinError.textContent = 'Enter a nickname to join.';
+    joinError.textContent = '닉네임을 입력해 주세요.';
     joinError.hidden = false;
     nickname.focus();
   }
@@ -195,9 +203,9 @@ for (const button of document.querySelectorAll('.copy-link')) {
   button.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(link);
-      toast('Invite link copied');
+      toast('초대 링크를 복사했어요.');
     } catch {
-      window.prompt('Copy this invite link', link);
+      window.prompt('초대 링크를 복사하세요', link);
     }
   });
 }
@@ -237,7 +245,42 @@ for (const event of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as co
   touchControls.addEventListener(event, updateTouches, { passive: false });
 }
 
+storms.addEventListener('change', () => socket.emit('storms', storms.checked));
+message.addEventListener('focus', releaseKeys);
+element('chat-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const text = message.value.trim();
+  if (!joined || !socket.connected) return;
+  if (text) socket.emit('chat', text);
+  message.value = '';
+  if (screen === 'playing') {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  } else {
+    message.focus();
+  }
+});
+socket.on('chat', ({ name, color, text }) => {
+  const entry = document.createElement('p');
+  const author = document.createElement('strong');
+  author.textContent = name;
+  author.style.color = color;
+  entry.append(author, '  ' + text);
+  messages.append(entry);
+  if (messages.childElementCount > 60) messages.firstElementChild?.remove();
+  messages.scrollTop = messages.scrollHeight;
+});
+
 window.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.target === message) {
+    if (event.key === 'Escape') message.blur();
+    return;
+  }
+  if (joined && event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) {
+    event.preventDefault();
+    message.focus();
+    return;
+  }
   if (screen !== 'playing' || !directions.has(event.code)) return;
   if (event.ctrlKey || event.altKey || event.metaKey) return;
   if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
@@ -272,7 +315,7 @@ function frame(now: number) {
   if (percent !== lastCooldown) {
     lastCooldown = percent;
     cooldownFill.style.width = `${percent}%`;
-    cooldownText.textContent = remaining > 0 ? `Reloading · ${(remaining / 1000).toFixed(1)}s` : 'Snowball ready';
+    cooldownText.textContent = remaining > 0 ? `준비 중 · ${(remaining / 1000).toFixed(1)}초` : '눈덩이 준비 완료';
     cooldownText.parentElement!.classList.toggle('loading', remaining > 0);
   }
   requestAnimationFrame(frame);

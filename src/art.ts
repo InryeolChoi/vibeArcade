@@ -311,6 +311,31 @@ export class Battlefield {
       defender(ctx, 856, 585, COLORS[0], '', 1, false, now, false, 1.37);
       defender(ctx, 1002, 584, COLORS[1], '', -1, false, now, false, 1.32);
     } else if (state) {
+      if (state.storm && phase === 'playing') {
+        const { x, y, warning } = state.storm;
+        const radius = GAME.stormRadius;
+        ctx.save();
+        ellipse(ctx, x, y, radius, radius, warning ? '#ffd47c33' : '#b0ebff85');
+        ctx.setLineDash([12, 8]);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = warning ? '#ffcd68' : '#ecffff';
+        ctx.stroke();
+        if (!warning) {
+          ctx.save();
+          ctx.clip();
+          for (let i = 0; i < 90; i++) {
+            const sx = x - radius + (i * 73 + now * .4) % (radius * 2);
+            const sy = y - radius + (i * 47 + now * .1) % (radius * 2);
+            line(ctx, '#ffffffac', 2, sx, sy, sx + 20, sy + 5);
+          }
+          ctx.restore();
+        }
+        ctx.fillStyle = '#142842';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 22px system-ui';
+        ctx.fillText(warning ? '⚠ 눈보라 주의' : '❄ 눈보라 · 이동 속도 감소', x, y - 106);
+        ctx.restore();
+      }
       queue.push({ y: CENTER.y, draw: () => tower(ctx, CENTER.x, CENTER.y, now, hit, state.phase === 'ended') });
       for (const bomb of state.bombs) {
         queue.push({ y: bomb.y, draw: () => this.bomb(bomb.x, bomb.y, Math.max(0, bomb.detonatesAt - serverNow)) });
@@ -400,7 +425,7 @@ export class Battlefield {
     }
     if (effect.victims.length || effect.kind === 'hit') {
       ctx.globalAlpha = Math.min(1, (1000 - age) / 280);
-      const text = effect.kind === 'hit' ? `−${GAME.towerDamage}` : effect.victims.length > 1 ? `${effect.victims.length}× MULTIKILL!` : '+1 KO';
+      const text = effect.kind === 'hit' ? `−${GAME.towerDamage}` : effect.victims.length > 1 ? `${effect.victims.length}마리 동시 처치!` : '+1 처치';
       ctx.font = `950 ${effect.victims.length > 1 ? 24 : 17}px system-ui`;
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#19374f';

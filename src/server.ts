@@ -18,9 +18,21 @@ io.on('connection', socket => {
   socket.on('join', (rawName, reply) => {
     if (typeof reply !== 'function') return;
     const name = typeof rawName === 'string' ? rawName.trim().slice(0, 16) : '';
-    if (!name) return reply({ ok: false, message: 'Enter a nickname to join.' });
-    if (!match.join(socket.id, name)) return reply({ ok: false, message: 'The room is full. Try again when a spot opens.' });
+    if (!name) return reply({ ok: false, message: '닉네임을 입력해 주세요.' });
+    if (!match.join(socket.id, name)) return reply({ ok: false, message: '방이 가득 찼어요. 자리가 나면 다시 참여해 주세요.' });
+    socket.join('players');
     reply({ ok: true });
+    broadcast();
+  });
+  socket.on('chat', raw => {
+    const player = match.players.get(socket.id);
+    if (!player || typeof raw !== 'string') return;
+    const text = raw.trim().slice(0, 150);
+    if (text) io.to('players').emit('chat', { name: player.name, color: player.color, text });
+  });
+  socket.on('storms', enabled => {
+    if (!match.players.has(socket.id) || match.phase !== 'lobby' || typeof enabled !== 'boolean') return;
+    match.stormsEnabled = enabled;
     broadcast();
   });
   socket.on('start', () => {

@@ -3,6 +3,8 @@ import { CENTER, COLORS, GAME, type Bomb, type Effect, type Enemy, type Input, t
 const idle: Input = { x: 0, y: 0, bomb: false };
 
 export class Match {
+  stormsEnabled = false;
+  private storm?: Snapshot['storm'];
   phase: Phase = 'lobby';
   players = new Map<string, Player>();
   private departed: Player[] = [];
@@ -23,7 +25,7 @@ export class Match {
     const previous = this.departed.findIndex(player => player.name === name);
     const kills = previous < 0 ? 0 : this.departed.splice(previous, 1)[0].kills;
     const color = COLORS.find(candidate => ![...this.players.values()].some(player => player.color === candidate))!;
-    const angle = COLORS.indexOf(color) * Math.PI / 2 + Math.PI / 4;
+    const angle = COLORS.indexOf(color) * 2 * Math.PI / GAME.maxPlayers + Math.PI / 6;
     this.players.set(id, {
       id, name, color, kills, readyAt: 0, facing: 1,
       x: CENTER.x + Math.cos(angle) * 101, y: CENTER.y + Math.sin(angle) * 101,
@@ -37,7 +39,10 @@ export class Match {
     this.players.delete(id);
     this.inputs.delete(id);
     this.bombs = this.bombs.filter(bomb => bomb.owner !== id);
-    if (this.players.size === 0) this.lobby();
+    if (this.players.size === 0) {
+      this.stormsEnabled = false;
+      this.lobby();
+    }
   }
 
   lobby() {
@@ -46,6 +51,7 @@ export class Match {
   }
 
   private reset() {
+    this.storm = undefined;
     this.hp = GAME.towerHealth;
     this.elapsed = 0;
     this.wave = 1;
@@ -54,7 +60,7 @@ export class Match {
     this.enemies = [];
     this.bombs = [];
     for (const player of this.players.values()) {
-      const angle = COLORS.indexOf(player.color) * Math.PI / 2 + Math.PI / 4;
+      const angle = COLORS.indexOf(player.color) * 2 * Math.PI / GAME.maxPlayers + Math.PI / 6;
       Object.assign(player, {
         kills: 0, readyAt: 0, facing: 1,
         x: CENTER.x + Math.cos(angle) * 101, y: CENTER.y + Math.sin(angle) * 101,
@@ -80,11 +86,25 @@ export class Match {
     const dt = Math.min(0.1, (now - this.lastTick) / 1000);
     this.lastTick = now;
     this.elapsed = now - this.startedAt;
+    const cycle = this.elapsed % GAME.stormInterval;
+    const untilEnd = GAME.stormInterval - cycle;
+    if (this.stormsEnabled && untilEnd <= GAME.stormDuration + GAME.stormWarning) {
+      const angle = Math.floor(this.elapsed / GAME.stormInterval) * Math.PI / 2;
+      this.storm = {
+        x: CENTER.x + Math.cos(angle) * GAME.stormRadius,
+        y: CENTER.y + Math.sin(angle) * GAME.stormRadius,
+        warning: untilEnd > GAME.stormDuration,
+      };
+    } else {
+      this.storm = undefined;
+    }
     this.wave = 1 + Math.floor(this.elapsed / GAME.waveDuration);
     for (const player of this.players.values()) {
       const { x, y, bomb } = this.inputs.get(player.id) ?? idle;
       const magnitude = Math.max(1, Math.hypot(x, y));
-      const step = GAME.playerSpeed * dt / magnitude;
+      const slowed = this.storm && !this.storm.warning &&
+        Math.hypot(player.x - this.storm.x, player.y - this.storm.y) <= GAME.stormRadius;
+      const step = GAME.playerSpeed * dt / magnitude * (slowed ? GAME.stormSpeed : 1);
       player.x = Math.max(GAME.playerMargin, Math.min(GAME.width - GAME.playerMargin, player.x + x * step));
       player.y = Math.max(GAME.playerMargin, Math.min(GAME.height - GAME.playerMargin, player.y + y * step));
       if (x) player.facing = Math.sign(x);
@@ -145,6 +165,7 @@ export class Match {
 
   snapshot(now: number): Snapshot {
     return {
+      stormsEnabled: this.stormsEnabled, storm: this.storm,
       now, phase: this.phase, elapsed: this.elapsed, wave: this.wave, hp: this.hp,
       players: [...this.players.values()], departed: this.departed, enemies: this.enemies, bombs: this.bombs,
     };

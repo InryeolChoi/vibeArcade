@@ -1,7 +1,12 @@
 export const GAME = {
   width: 1200,
   height: 770,
-  maxPlayers: 4,
+  maxPlayers: 6,
+  stormInterval: 18000,
+  stormWarning: 3000,
+  stormDuration: 6000,
+  stormRadius: 205,
+  stormSpeed: 0.5,
   towerHealth: 100,
   towerRadius: 44,
   playerSpeed: 248,
@@ -23,7 +28,7 @@ export const GAME = {
   snapshotRate: 20,
 } as const;
 
-export const COLORS = ['#62dfd0', '#ff91a9', '#fbd183', '#b8a4ff'];
+export const COLORS = ['#62dfd0', '#ff91a9', '#fbd183', '#b8a4ff', '#76bbff', '#b0ed73'];
 export const CENTER = { x: GAME.width / 2, y: GAME.height / 2 };
 
 export type Point = { x: number; y: number };
@@ -35,18 +40,25 @@ export type Enemy = Point & { id: number; variant: number; speed: number };
 export type Bomb = Point & { id: number; owner: string; detonatesAt: number };
 export type Input = Point & { bomb: boolean };
 export type Effect = Point & { kind: 'blast' | 'hit'; victims: Point[] };
+export type Storm = Point & { warning: boolean };
 export type Snapshot = {
+  stormsEnabled: boolean;
+  storm?: Storm;
   phase: Phase; now: number; elapsed: number; wave: number; hp: number;
   players: Player[]; departed: Player[]; enemies: Enemy[]; bombs: Bomb[];
 };
 export type Reply = (result: { ok: boolean; message?: string }) => void;
+export type ChatMessage = Pick<Player, 'name' | 'color'> & { text: string };
 export interface ClientEvents {
+  storms: (enabled: boolean) => void;
+  chat: (text: string) => void;
   join: (name: string, reply: Reply) => void;
   start: () => void;
   lobby: () => void;
   input: (input: Input) => void;
 }
 export interface ServerEvents {
+  chat: (message: ChatMessage) => void;
   state: (snapshot: Snapshot) => void;
   effect: (effect: Effect) => void;
 }
