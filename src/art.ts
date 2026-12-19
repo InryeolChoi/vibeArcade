@@ -336,6 +336,28 @@ export class Battlefield {
         ctx.fillText(warning ? '⚠ 눈보라 주의' : '❄ 눈보라 · 이동 속도 감소', x, y - 106);
         ctx.restore();
       }
+      if (state.quake && phase === 'playing') {
+        const { vertical, warning } = state.quake;
+        const span = GAME.quakeHalfWidth;
+        ctx.save();
+        ctx.translate(CENTER.x, CENTER.y);
+        if (vertical) ctx.rotate(Math.PI / 2);
+        ctx.fillStyle = warning ? '#ffbe473d' : '#882b4266';
+        ctx.fillRect(-width / 2, -span, width, 2 * span);
+        ctx.setLineDash(warning ? [14, 9] : []);
+        for (const side of [-1, 1]) {
+          line(ctx, warning ? '#ffdb79' : '#ff956e', 4, -width / 2, side * span, width / 2, side * span);
+        }
+        if (!warning) {
+          const crack = [];
+          for (let x = -width / 2; x <= width / 2; x += 20) {
+            crack.push(x, Math.sin(x * .73) * 32 + Math.cos(x * .18) * 15);
+          }
+          line(ctx, '#432f48', 10, ...crack);
+          line(ctx, '#ffb568', 3 + Math.sin(now / 50), ...crack);
+        }
+        ctx.restore();
+      }
       queue.push({ y: CENTER.y, draw: () => tower(ctx, CENTER.x, CENTER.y, now, hit, state.phase === 'ended') });
       for (const bomb of state.bombs) {
         queue.push({ y: bomb.y, draw: () => this.bomb(bomb.x, bomb.y, Math.max(0, bomb.detonatesAt - serverNow)) });
@@ -357,6 +379,16 @@ export class Battlefield {
         queue.push({ y, draw: () => defender(ctx, x, y, player.color, player.name, player.facing, moving, now, player.id === me) });
       }
       queue.sort((a, b) => a.y - b.y).forEach(item => item.draw());
+    }
+    if (state?.quake && phase === 'playing') {
+      ctx.save();
+      ctx.fillStyle = '#301d32eb';
+      ctx.fillRect(CENTER.x - 175, 20, 350, 42);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 21px system-ui';
+      ctx.fillStyle = '#ffdc90';
+      ctx.fillText(state.quake.warning ? '지진 예고 · 표시 구역을 피하세요' : '지진 발생 · 균열 위 설치 불가', CENTER.x, 48);
+      ctx.restore();
     }
     this.previous = nextPositions;
     this.positions = nextPositions;

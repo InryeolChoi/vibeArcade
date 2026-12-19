@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { Battlefield } from './art';
-import { GAME, type ClientEvents, type Input, type Player, type ServerEvents, type Snapshot } from './config';
+import { onFault, GAME, type ClientEvents, type Input, type Player, type ServerEvents, type Snapshot } from './config';
 import './style.css';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -33,6 +33,9 @@ const cooldownText = element('cooldown-text');
 const chat = element('chat');
 const messages = element('messages');
 const message = element<HTMLInputElement>('message');
+const difficulty = element<HTMLFieldSetElement>('difficulty');
+const levels = difficulty.querySelectorAll('input');
+const quakes = element<HTMLInputElement>('quakes');
 const storms = element<HTMLInputElement>('storms');
 const keys = new Set<string>();
 const directions = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space']);
@@ -71,7 +74,14 @@ function row(player: Player | undefined, index: number, showKills: boolean) {
   const name = document.createElement('span');
   name.className = 'player-name';
   name.textContent = player ? player.name + (player.id === socket.id ? ' (나)' : '') : '빈자리';
-  li.append(place, dot, name);
+  li.append(place, dot);
+  if (player && player.id === snapshot?.captain) {
+    const badge = document.createElement('small');
+    badge.textContent = '팀장';
+    badge.style.color = '#ffda81';
+    li.append(badge);
+  }
+  li.append(name);
   if (showKills) {
     const kills = document.createElement('span');
     kills.className = 'player-kills';
@@ -101,6 +111,11 @@ function updateView() {
     }
   }
 
+  difficulty.disabled = !joined || snapshot?.captain !== socket.id;
+  const level = snapshot?.difficulty ?? '중';
+  if (element('level').textContent !== level) element('level').textContent = level;
+  for (const option of levels) option.checked = option.value === level;
+  quakes.checked = snapshot?.quakesEnabled ?? false;
   storms.checked = snapshot?.stormsEnabled ?? false;
   const hp = snapshot?.hp ?? GAME.towerHealth;
   const elapsed = snapshot?.elapsed ?? 0;
@@ -113,7 +128,7 @@ function updateView() {
 
   const active = [...(snapshot?.players ?? [])].sort((a, b) => b.kills - a.kills);
   const leaders = [...active, ...(snapshot?.departed ?? [])].sort((a, b) => b.kills - a.kills);
-  const stamp = JSON.stringify([leaders.map(({ id, name, kills, color }) => [id, name, kills, color]), active.length, socket.id, screen]);
+  const stamp = JSON.stringify([leaders.map(({ id, name, kills, color }) => [id, name, kills, color]), active.length, snapshot?.captain, socket.id, screen]);
   if (stamp !== lastRank) {
     lastRank = stamp;
     ranking.replaceChildren(...Array.from({ length: GAME.maxPlayers }, (_, index) => row(active[index], index, true)));
@@ -245,6 +260,13 @@ for (const event of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as co
   touchControls.addEventListener(event, updateTouches, { passive: false });
 }
 
+for (const option of levels) {
+  option.addEventListener('change', () => {
+    const level = option.value;
+    if (level === '상' || level === '중' || level === '하') socket.emit('difficulty', level);
+  });
+}
+quakes.addEventListener('change', () => socket.emit('quakes', quakes.checked));
 storms.addEventListener('change', () => socket.emit('storms', storms.checked));
 message.addEventListener('focus', releaseKeys);
 element('chat-form').addEventListener('submit', event => {
@@ -312,11 +334,13 @@ function frame(now: number) {
   const player = snapshot?.players.find(candidate => candidate.id === socket.id);
   const remaining = screen === 'playing' && player ? Math.max(0, player.readyAt - serverNow) : 0;
   const percent = Math.round((1 - Math.min(1, remaining / GAME.bombCooldown)) * 100);
-  if (percent !== lastCooldown) {
-    lastCooldown = percent;
+  const blocked = screen === 'playing' && player && onFault(player, snapshot?.quake);
+  const status = blocked ? -2 : percent;
+  if (status !== lastCooldown) {
+    lastCooldown = status;
     cooldownFill.style.width = `${percent}%`;
-    cooldownText.textContent = remaining > 0 ? `준비 중 · ${(remaining / 1000).toFixed(1)}초` : '눈덩이 준비 완료';
-    cooldownText.parentElement!.classList.toggle('loading', remaining > 0);
+    cooldownText.textContent = blocked ? '지진 · 설치 불가' : remaining > 0 ? `준비 중 · ${(remaining / 1000).toFixed(1)}초` : '눈덩이 준비 완료';
+    cooldownText.parentElement!.classList.toggle('loading', blocked || remaining > 0);
   }
   requestAnimationFrame(frame);
 }

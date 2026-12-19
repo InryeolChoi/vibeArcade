@@ -30,6 +30,17 @@ io.on('connection', socket => {
     const text = raw.trim().slice(0, 150);
     if (text) io.to('players').emit('chat', { name: player.name, color: player.color, text });
   });
+  socket.on('difficulty', level => {
+    if (socket.id !== match.captain || match.phase !== 'lobby') return;
+    if (typeof level !== 'string' || !Object.hasOwn(GAME.difficulty, level)) return;
+    match.difficulty = level;
+    broadcast();
+  });
+  socket.on('quakes', enabled => {
+    if (!match.players.has(socket.id) || match.phase !== 'lobby' || typeof enabled !== 'boolean') return;
+    match.quakesEnabled = enabled;
+    broadcast();
+  });
   socket.on('storms', enabled => {
     if (!match.players.has(socket.id) || match.phase !== 'lobby' || typeof enabled !== 'boolean') return;
     match.stormsEnabled = enabled;

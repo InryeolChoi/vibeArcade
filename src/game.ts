@@ -1,8 +1,15 @@
-import { CENTER, COLORS, GAME, type Bomb, type Effect, type Enemy, type Input, type Phase, type Player, type Snapshot } from './config';
+import { onFault, CENTER, COLORS, GAME, type Bomb, type Difficulty, type Effect, type Enemy, type Input, type Phase, type Player, type Snapshot } from './config';
 
 const idle: Input = { x: 0, y: 0, bomb: false };
 
 export class Match {
+  get captain() {
+    return this.players.keys().next().value;
+  }
+
+  difficulty: Difficulty = '중';
+  quakesEnabled = false;
+  private quake?: Snapshot['quake'];
   stormsEnabled = false;
   private storm?: Snapshot['storm'];
   phase: Phase = 'lobby';
@@ -40,6 +47,8 @@ export class Match {
     this.inputs.delete(id);
     this.bombs = this.bombs.filter(bomb => bomb.owner !== id);
     if (this.players.size === 0) {
+      this.difficulty = '중';
+      this.quakesEnabled = false;
       this.stormsEnabled = false;
       this.lobby();
     }
@@ -51,6 +60,7 @@ export class Match {
   }
 
   private reset() {
+    this.quake = undefined;
     this.storm = undefined;
     this.hp = GAME.towerHealth;
     this.elapsed = 0;
@@ -86,6 +96,15 @@ export class Match {
     const dt = Math.min(0.1, (now - this.lastTick) / 1000);
     this.lastTick = now;
     this.elapsed = now - this.startedAt;
+    const level = GAME.difficulty[this.difficulty];
+    const quakeTime = (this.elapsed - GAME.quakeDelay) % GAME.quakeInterval;
+    this.quake = undefined;
+    if (this.quakesEnabled && quakeTime >= 0 && quakeTime < GAME.quakeWarning + GAME.quakeDuration) {
+      this.quake = {
+        vertical: Math.floor((this.elapsed - GAME.quakeDelay) / GAME.quakeInterval) % 2 === 0,
+        warning: quakeTime < GAME.quakeWarning,
+      };
+    }
     const cycle = this.elapsed % GAME.stormInterval;
     const untilEnd = GAME.stormInterval - cycle;
     if (this.stormsEnabled && untilEnd <= GAME.stormDuration + GAME.stormWarning) {
@@ -108,7 +127,7 @@ export class Match {
       player.x = Math.max(GAME.playerMargin, Math.min(GAME.width - GAME.playerMargin, player.x + x * step));
       player.y = Math.max(GAME.playerMargin, Math.min(GAME.height - GAME.playerMargin, player.y + y * step));
       if (x) player.facing = Math.sign(x);
-      if (bomb && now >= player.readyAt) {
+      if (bomb && !onFault(player, this.quake) && now >= player.readyAt) {
         this.bombs.push({ id: ++this.nextId, x: player.x, y: player.y, owner: player.id, detonatesAt: now + GAME.bombFuse });
         player.readyAt = now + GAME.bombCooldown;
       }
@@ -117,7 +136,7 @@ export class Match {
     if (now >= this.nextSpawn) {
       const count = 1 + Math.floor((this.wave - 1) / 3);
       for (let i = 0; i < count && this.enemies.length < GAME.maxEnemies; i++) this.spawn();
-      this.nextSpawn = now + Math.max(GAME.minSpawnInterval, GAME.spawnInterval - (this.wave - 1) * GAME.spawnAcceleration);
+      this.nextSpawn = now + Math.max(GAME.minSpawnInterval, GAME.spawnInterval - (this.wave - 1) * GAME.spawnAcceleration) * level.interval;
     }
 
     this.bombs = this.bombs.filter(bomb => {
@@ -135,7 +154,7 @@ export class Match {
       const dx = CENTER.x - enemy.x;
       const dy = CENTER.y - enemy.y;
       const distance = Math.hypot(dx, dy);
-      const speed = Math.min(GAME.maxSpeed, GAME.firstSpeed + (this.wave - 1) * GAME.speedPerWave) * enemy.speed;
+      const speed = Math.min(GAME.maxSpeed, GAME.firstSpeed + (this.wave - 1) * GAME.speedPerWave) * enemy.speed * level.speed;
       const step = speed * dt;
       if (distance <= GAME.towerRadius + step) {
         if (this.hp > 0) {
@@ -165,6 +184,8 @@ export class Match {
 
   snapshot(now: number): Snapshot {
     return {
+      captain: this.captain, difficulty: this.difficulty,
+      quakesEnabled: this.quakesEnabled, quake: this.quake,
       stormsEnabled: this.stormsEnabled, storm: this.storm,
       now, phase: this.phase, elapsed: this.elapsed, wave: this.wave, hp: this.hp,
       players: [...this.players.values()], departed: this.departed, enemies: this.enemies, bombs: this.bombs,

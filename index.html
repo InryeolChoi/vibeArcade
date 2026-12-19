@@ -48,9 +48,15 @@
             <section id="lobby-screen" class="panel compact" aria-labelledby="lobby-title" hidden>
               <div class="hero-icon" aria-hidden="true">❄</div>
               <h2 id="lobby-title">대기실</h2>
-              <p>친구를 초대하거나 혼자 시작할 수 있어요.</p>
+              <fieldset id="difficulty">
+                <legend>난이도 · 팀장 설정</legend>
+                <label><input type="radio" name="level" value="하">하</label>
+                <label><input type="radio" name="level" value="중">중</label>
+                <label><input type="radio" name="level" value="상">상</label>
+              </fieldset>
               <div id="lobby-roster" class="lobby-roster"></div>
               <label class="storm-option"><input type="checkbox" id="storms">눈보라 <span>주기적으로 일부 지역 이동 속도 감소</span></label>
+              <label class="storm-option"><input type="checkbox" id="quakes">지진 <span>균열 위에서 잠시 눈덩이 설치 불가</span></label>
               <button id="start-button" class="primary" type="button">게임 시작 <span aria-hidden="true">→</span></button>
               <button class="secondary copy-link" type="button">초대 링크 복사</button>
             </section>
@@ -84,7 +90,7 @@
 
       <aside class="sidebar">
         <section class="side-card ranking">
-          <div class="card-heading"><div><div class="eyebrow">실시간 순위</div><h2>수비대</h2></div><span class="card-icon" aria-hidden="true">♜</span></div>
+          <div class="card-heading"><div><div class="eyebrow">실시간 순위 · 난이도 <span id="level">중</span></div><h2>수비대</h2></div><span class="card-icon" aria-hidden="true">♜</span></div>
           <div class="table-heading"><span>플레이어</span><span>처치</span></div>
           <ol id="ranking"></ol>
           <div class="room-count"><span><i></i> <span id="player-count">0 / 6명 참여 중</span></span><button class="copy-link copy-small" type="button" aria-label="초대 링크 복사" title="초대 링크 복사">↗</button></div>

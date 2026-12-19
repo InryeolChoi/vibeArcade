@@ -188,3 +188,13 @@ body { word-break:keep-all }
   .ranking:has(+ #chat[hidden]) #ranking { grid-template-columns:1fr }
 }
 @media(pointer:coarse) { #chat kbd { display:none } }
+#difficulty { display:flex; gap:6px; border:0; padding:0; margin:10px 0 }
+#difficulty legend { text-align:left; color:#adbed4; font-size:12px; margin-bottom:5px }
+#difficulty label { position:relative; flex:1; border-radius:6px; padding:7px; background:#23374f; font-size:14px }
+#difficulty input { position:absolute; inset:0; margin:0; height:100%; opacity:0; cursor:pointer }
+#difficulty label:has(:checked) { background:var(--cyan); color:#11283b }
+#difficulty label:has(:focus-visible) { outline:2px solid white }
+#difficulty:disabled input { cursor:default }
+#lobby-screen .hero-icon { display:none }
+#lobby-screen { max-height:420px; overflow:auto }
+.player-row small { flex:none }
