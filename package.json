@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch --import tsx src/server.ts --vite",
     "build": "tsc --noEmit && vite build",
-    "start": "node --import tsx src/server.ts"
+    "start": "node --import tsx src/server.ts",
+    "wifi": "node --import tsx src/server.ts --wifi"
   },
   "dependencies": {
     "express": "^5.1.0",

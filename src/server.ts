@@ -1,3 +1,5 @@
+import { networkInterfaces } from 'node:os';
+import { BlockList } from 'node:net';
 import express from 'express';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
@@ -55,4 +57,21 @@ if (process.argv.includes('--vite')) {
   app.use(express.static(resolve('dist')));
 }
 const port = Number(process.env.PORT || 3000);
+if (process.argv.includes('--wifi')) {
+  const wifi = networkInterfaces().en0?.find(info => info.family === 'IPv4');
+  if (!wifi?.cidr) throw new Error('Connect to Wi-Fi on en0 before starting the demo.');
+  const allowed = new BlockList();
+  allowed.addSubnet(wifi.address, Number(wifi.cidr.split('/')[1]));
+  server.prependListener('connection', socket => {
+    if (socket.localAddress === '127.0.0.1' && socket.remoteAddress === '127.0.0.1') return;
+    if (socket.localAddress !== wifi.address || !allowed.check(socket.remoteAddress ?? '0.0.0.0')) {
+      socket.destroy();
+    }
+  });
+  const invite = `http://${wifi.address}:${port}/`;
+  app.get('/invite', (_request, response) => response.json({ invite }));
+  console.log('Wi-Fi demo', invite);
+} else {
+  app.get('/invite', (_request, response) => response.json({ invite: null }));
+}
 server.listen(port, '0.0.0.0', () => console.log(`Snow Pang listening on http://localhost:${port}`));

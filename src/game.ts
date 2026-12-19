@@ -20,10 +20,12 @@ export class Match {
   join(id: string, name: string) {
     if (this.players.has(id)) return true;
     if (this.players.size >= GAME.maxPlayers) return false;
+    const previous = this.departed.findIndex(player => player.name === name);
+    const kills = previous < 0 ? 0 : this.departed.splice(previous, 1)[0].kills;
     const color = COLORS.find(candidate => ![...this.players.values()].some(player => player.color === candidate))!;
     const angle = COLORS.indexOf(color) * Math.PI / 2 + Math.PI / 4;
     this.players.set(id, {
-      id, name, color, kills: 0, readyAt: 0, facing: 1,
+      id, name, color, kills, readyAt: 0, facing: 1,
       x: CENTER.x + Math.cos(angle) * 101, y: CENTER.y + Math.sin(angle) * 101,
     });
     return true;

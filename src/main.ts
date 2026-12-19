@@ -10,6 +10,13 @@ function element<T extends HTMLElement = HTMLElement>(id: string) {
 const field = new Battlefield(element<HTMLCanvasElement>('battlefield'));
 const socket: Socket<ServerEvents, ClientEvents> = io({ transports: ['websocket'] });
 const nickname = element<HTMLInputElement>('nickname');
+const touchControls = element('touch-controls');
+const storageKey = 'snow-pang.nickname';
+try {
+  nickname.value = localStorage.getItem(storageKey) ?? '';
+} catch {
+  // Private browsing can disable storage.
+}
 const joinButton = element<HTMLButtonElement>('join-button');
 const joinError = element('join-error');
 const joinScreen = element('join-screen');
@@ -78,6 +85,7 @@ function updateView() {
     joinScreen.hidden = screen !== 'join';
     lobbyScreen.hidden = screen !== 'lobby';
     resultScreen.hidden = screen !== 'ended';
+    touchControls.hidden = screen !== 'playing';
     veil.hidden = screen === 'playing';
     if (screen !== 'playing') {
       keys.clear();
@@ -125,6 +133,11 @@ function join(name: string) {
       return;
     }
     joinedName = name;
+    try {
+      localStorage.setItem(storageKey, name);
+    } catch {
+      // Joining still works without storage.
+    }
     joined = true;
     updateView();
   });
@@ -173,9 +186,13 @@ function toast(message: string) {
   toastTimeout = window.setTimeout(() => { node.hidden = true; }, 3500);
 }
 
+let link = new URL(location.pathname, location.origin).toString();
+fetch('/invite').then(response => response.json()).then(({ invite }) => {
+  if (invite) link = invite;
+}).catch(() => { /* Use the current address when offline. */ });
+
 for (const button of document.querySelectorAll('.copy-link')) {
   button.addEventListener('click', async () => {
-    const link = new URL(location.pathname, location.origin).toString();
     try {
       await navigator.clipboard.writeText(link);
       toast('Invite link copied');
@@ -198,6 +215,26 @@ function sendInput() {
     lastInput = token;
     socket.emit('input', input);
   }
+}
+
+function updateTouches(event: TouchEvent) {
+  event.preventDefault();
+  if (screen !== 'playing') return;
+  const held = new Set<string>();
+  for (const touch of event.touches) {
+    const target = document.elementFromPoint(touch.clientX, touch.clientY);
+    const code = target?.closest<HTMLElement>('[data-key]')?.dataset.key;
+    if (code) held.add(code);
+  }
+  if (held.has('Space') && !keys.has('Space')) tapUntil = performance.now() + 80;
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) {
+    if (held.has(code)) keys.add(code);
+    else keys.delete(code);
+  }
+  sendInput();
+}
+for (const event of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
+  touchControls.addEventListener(event, updateTouches, { passive: false });
 }
 
 window.addEventListener('keydown', event => {

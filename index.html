@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b1224">
   <meta name="description" content="A real-time co-op snowball defense game. Protect the last tower.">
+  <link rel="icon" href="data:,">
   <title>Snow Pang: Last Tower</title>
 </head>
 <body>
@@ -64,6 +65,15 @@
           </div>
         </section>
 
+        <div id="touch-controls" hidden>
+          <div class="pad">
+            <button data-key="KeyW" aria-label="Move up">▲</button>
+            <button data-key="KeyA" aria-label="Move left">◀</button>
+            <button data-key="KeyS" aria-label="Move down">▼</button>
+            <button data-key="KeyD" aria-label="Move right">▶</button>
+          </div>
+          <button data-key="Space" aria-label="Drop snowball">❄</button>
+        </div>
         <footer class="controls" aria-label="Game controls">
           <div class="control"><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span><span class="alternate">/ Arrow keys</span></div>
           <div class="control"><kbd class="space">SPACE</kbd><span>Drop snowball</span></div>
