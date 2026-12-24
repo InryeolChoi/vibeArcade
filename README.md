@@ -42,9 +42,9 @@ npm ci
 npm run dev
 ```
 
-## Mac 와이파이 시연
+## 와이파이 시연
 
-`npm run build` 후 `npm run wifi`를 실행합니다. Mac에서 http://localhost:3000 을 열고 대기실에서 초대 링크를 복사하세요. en0의 IPv4 서브넷과 로컬 연결만 허용합니다. 와이파이를 바꾸면 서버를 다시 실행하세요.
+`npm run build` 후 `npm run wifi`를 실행합니다. http://localhost:3000 을 열고 대기실에서 초대 링크를 복사하세요. en0의 IPv4 서브넷과 로컬 연결만 허용합니다. 와이파이를 바꾸면 서버를 다시 실행하세요.
 
 ## 배포
 
